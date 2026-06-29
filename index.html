@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>โปรแกรมวิเคราะห์เบอร์โทรศัพท์</title>
+    
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- โหลด React และ ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- โหลด Babel สำหรับคอมไพล์ JSX ในเบราว์เซอร์ (ระบุเวอร์ชันเพื่อแก้ปัญหา Error) -->
+    <script src="https://unpkg.com/@babel/standalone@7.24.4/babel.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Prompt', sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- เพิ่ม data-type="module" เพื่อแก้ปัญหา SyntaxError -->
+    <script type="text/babel" data-type="module">
+        const { useState } = React;
+
+        // --- ชุดไอคอน SVG แบบ Inline เพื่อให้ทำงานได้ในไฟล์เดียว ---
+        const Icon = ({ path, size = 24, className = "", fill = "none" }) => (
+            <svg viewBox="0 0 24 24" width={size} height={size} className={className} fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                {path}
+            </svg>
+        );
+
+        const StarIcon = (props) => <Icon {...props} path={<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />} />;
+        const PhoneIcon = (props) => <Icon {...props} path={<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />} />;
+        const CalendarIcon = (props) => <Icon {...props} path={<><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></>} />;
+        const UserIcon = (props) => <Icon {...props} path={<><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>} />;
+        const SearchIcon = (props) => <Icon {...props} path={<><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></>} />;
+        const AlertCircleIcon = (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></>} />;
+        const CheckCircle2Icon = (props) => <Icon {...props} path={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></>} />;
+        const InfoIcon = (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></>} />;
+        const ShieldAlertIcon = (props) => <Icon {...props} path={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></>} />;
+        const LightbulbIcon = (props) => <Icon {...props} path={<><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.9 1.2 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></>} />;
+        const BriefcaseIcon = (props) => <Icon {...props} path={<><rect x="2" y="7" width="20" height="14" rx="2" ry="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></>} />;
+        const CrownIcon = (props) => <Icon {...props} path={<><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14" /></>} />;
+
+        // --- ข้อมูลศาสตร์ตัวเลขพื้นฐาน ---
+        const SUM_MEANINGS = {
+            excellent: [14, 15, 19, 24, 36, 41, 42, 45, 46, 50, 51, 54, 55, 56, 59, 63, 64, 65, 78, 87, 89, 95, 98, 99],
+            good: [20, 23, 32, 40, 44, 47, 74, 79, 97],
+        };
+
+        const PAIR_MEANINGS = {
+            '14': { type: 'good', text: 'พูดจาน่าเชื่อถือ ผู้ใหญ่เมตตา เรียนเก่ง' },
+            '41': { type: 'good', text: 'พูดจาน่าเชื่อถือ ผู้ใหญ่เมตตา เรียนเก่ง' },
+            '15': { type: 'good', text: 'สติปัญญาดี มีเหตุผล ผู้ใหญ่สนับสนุน' },
+            '51': { type: 'good', text: 'สติปัญญาดี มีเหตุผล ผู้ใหญ่สนับสนุน' },
+            '16': { type: 'bad', text: 'คิดมาก เรื่องเยอะ เก็บกด' },
+            '61': { type: 'bad', text: 'คิดมาก เรื่องเยอะ เก็บกด' },
+            '19': { type: 'good', text: 'ผู้นำ โดดเด่น มีชื่อเสียง วิสัยทัศน์ไกล' },
+            '91': { type: 'good', text: 'ผู้นำ โดดเด่น มีชื่อเสียง วิสัยทัศน์ไกล' },
+            '22': { type: 'moderate', text: 'อ่อนหวาน นุ่มนวล แต่อาจใจอ่อนเกินไป' },
+            '23': { type: 'good', text: 'เสน่ห์แรง ดึงดูดเพศตรงข้าม' },
+            '32': { type: 'good', text: 'เสน่ห์แรง ดึงดูดเพศตรงข้าม' },
+            '24': { type: 'good', text: 'เมตตามหานิยม มีเสน่ห์ ใครเห็นก็รัก' },
+            '42': { type: 'good', text: 'เมตตามหานิยม มีเสน่ห์ ใครเห็นก็รัก' },
+            '25': { type: 'moderate', text: 'นารีอุปถัมภ์ (ผู้ชายใช้ดี ผู้หญิงใช้จะเหนื่อย)' },
+            '52': { type: 'moderate', text: 'นารีอุปถัมภ์ (ผู้ชายใช้ดี ผู้หญิงใช้จะเหนื่อย)' },
+            '28': { type: 'good', text: 'เงินก้อนโต หมุนเงินเก่ง ใจใหญ่' },
+            '82': { type: 'good', text: 'เงินก้อนโต หมุนเงินเก่ง ใจใหญ่' },
+            '35': { type: 'good', text: 'อำนาจ บารมี คุมคนได้' },
+            '53': { type: 'good', text: 'อำนาจ บารมี คุมคนได้' },
+            '36': { type: 'good', text: 'เสน่ห์แรง หาเงินเก่ง รายได้หลายทาง' },
+            '63': { type: 'good', text: 'เสน่ห์แรง หาเงินเก่ง รายได้หลายทาง' },
+            '39': { type: 'good', text: 'แข่งชัยชนะ มีโชคเรื่องการแข่งขัน' },
+            '93': { type: 'good', text: 'แข่งชัยชนะ มีโชคเรื่องการแข่งขัน' },
+            '45': { type: 'good', text: 'สติปัญญาเยี่ยม ประสบความสำเร็จ ผู้ใหญ่รัก' },
+            '54': { type: 'good', text: 'สติปัญญาเยี่ยม ประสบความสำเร็จ ผู้ใหญ่รัก' },
+            '46': { type: 'good', text: 'หาเงินเก่ง วาจาเรียกทรัพย์ สุนทรีย์' },
+            '64': { type: 'good', text: 'หาเงินเก่ง วาจาเรียกทรัพย์ สุนทรีย์' },
+            '55': { type: 'good', text: 'มีเหตุผล ใจเย็น ชีวิตร่มเย็นเป็นสุข' },
+            '56': { type: 'good', text: 'โชคลาภ ทรัพย์สิน ความรักสมหวัง' },
+            '65': { type: 'good', text: 'โชคลาภ ทรัพย์สิน ความรักสมหวัง' },
+            '59': { type: 'good', text: 'สิ่งศักดิ์สิทธิ์คุ้มครอง ลางสังหรณ์แม่นยำ' },
+            '95': { type: 'good', text: 'สิ่งศักดิ์สิทธิ์คุ้มครอง ลางสังหรณ์แม่นยำ' },
+            '66': { type: 'moderate', text: 'รสนิยมดี หาเงินเก่ง แต่อาจใช้เงินเก่ง' },
+            '78': { type: 'good', text: 'เส้นสายดี ผู้มีอิทธิพล เงินก้อนโต' },
+            '87': { type: 'good', text: 'เส้นสายดี ผู้มีอิทธิพล เงินก้อนโต' },
+            '89': { type: 'good', text: 'อำนาจ บารมี แคล้วคลาด ใจใหญ่' },
+            '98': { type: 'good', text: 'อำนาจ บารมี แคล้วคลาด ใจใหญ่' },
+            '99': { type: 'good', text: 'ปาฏิหาริย์ มีเซ้นส์ ต่างประเทศ' },
+        };
+
+        const UNLUCKY_NUMBERS = {
+            'sunday': { num: '6', text: 'เลข 6 (มักมีปัญหาความรัก การเงินรั่วไหล)' },
+            'monday': { num: '1', text: 'เลข 1 (ผู้ใหญ่ไม่สนับสนุน ขาดความมั่นใจ)' },
+            'tuesday': { num: '2', text: 'เลข 2 (มีปัญหาเรื่องคนรอบข้าง ขาดเสน่ห์)' },
+            'wednesday_day': { num: '3', text: 'เลข 3 (อารมณ์ร้อน ทะเลาะเบาะแว้งง่าย)' },
+            'wednesday_night': { num: '5', text: 'เลข 5 (ขาดผู้ใหญ่เมตตา ไม่ค่อยมีเหตุผล)' },
+            'thursday': { num: '7', text: 'เลข 7 (เหน็ดเหนื่อย ภาระเยอะ เครียด)' },
+            'friday': { num: '8', text: 'เลข 8 (ถูกเอาเปรียบ มัวเมา ลุ่มหลงง่าย)' },
+            'saturday': { num: '4', text: 'เลข 4 (เจรจาติดขัด เอกสารผิดพลาด)' },
+        };
+
+        const JOB_RECOMMENDATIONS = {
+            'sales': { label: 'ค้าขาย / เซลล์ / ธุรกิจส่วนตัว', goodPairs: ['24','42','23','32','46','64','56','65','66'], text: 'ควรมีกลุ่มเลขเสน่ห์ เมตตา เจรจาเรียกทรัพย์' },
+            'admin': { label: 'ข้าราชการ / ผู้บริหาร', goodPairs: ['14','41','15','51','35','53','45','54','89','98'], text: 'ควรมีกลุ่มเลขสติปัญญา ผู้ใหญ่เมตตา อำนาจบารมี' },
+            'tech': { label: 'ไอที / ออนไลน์ / ต่างประเทศ', goodPairs: ['19','91','49','94','59','95','99'], text: 'ควรมีกลุ่มเลขวิสัยทัศน์ นวัตกรรม หรือต่างประเทศ' },
+            'art': { label: 'ศิลปิน / บันเทิง / ความงาม', goodPairs: ['29','92','36','63','66','69','96'], text: 'ควรมีกลุ่มเลขเสน่ห์ จินตนาการ ความคิดสร้างสรรค์' },
+            'health': { label: 'แพทย์ / พยาบาล / สุขภาพ', goodPairs: ['45','54','59','95','55','15','51'], text: 'ควรมีกลุ่มเลขสติปัญญา สิ่งศักดิ์สิทธิ์คุ้มครอง จิตใจเมตตา' },
+            'general': { label: 'ทั่วไป / อื่นๆ', goodPairs: [], text: '' }
+        };
+
+        // --- กลุ่มเลข 3 ตัวยอดฮิต ---
+        const SPECIAL_3_DIGITS = [
+            { nums: ['789', '987', '879', '978'], name: 'มังกร 🐉', desc: 'อำนาจบารมี คุมคนได้ จับเงินก้อนโต มีวิสัยทัศน์' },
+            { nums: ['289', '982', '892', '298'], name: 'หงส์ 🦢', desc: 'เสน่ห์ดึงดูด เงินก้อนโตไหลมาเทมา แคล้วคลาด' },
+            { nums: ['456', '654', '546', '645'], name: 'เศรษฐี 💰', desc: 'ทรัพย์สินมั่นคง สติปัญญาดี ผู้ใหญ่เมตตา อุดมสมบูรณ์' },
+            { nums: ['639', '936', '369', '963'], name: 'ขุมทรัพย์ 💎', desc: 'โชคลาภ เงินก้อน สิ่งศักดิ์สิทธิ์ประทานพร' },
+            { nums: ['145', '154', '415', '451', '514', '541'], name: 'นักปราชญ์ 🎓', desc: 'สติปัญญาเป็นเลิศ เรียนเก่ง ความจำดี ผู้ใหญ่เมตตาอุปถัมภ์ (เหมาะกับการศึกษา)' },
+            { nums: ['246', '426', '624', '642', '236', '326', '623', '632'], name: 'เสน่หา 💖', desc: 'มีเสน่ห์ดึงดูดใจ วาจาไพเราะ คนรักคนหลง ค้าขายดีเยี่ยม' },
+            { nums: ['159', '951', '519', '915', '599', '995', '959', '595'], name: 'สิ่งศักดิ์สิทธิ์คุ้มครอง 🪬', desc: 'แคล้วคลาดปลอดภัย สุขภาพแข็งแรง ลางสังหรณ์แม่นยำ ธรรมะคุ้มครอง' },
+            { nums: ['499', '994', '949', '199', '991', '919'], name: 'ก้าวหน้า/ออนไลน์ 🚀', desc: 'เด่นเรื่องเทคโนโลยี ออนไลน์ ต่างประเทศ ไหวพริบดี ทันโลก' }
+        ];
+
+        // --- ข้อมูลตารางเลขกาลกิณีและเลขแก้เคล็ด ---
+        const DAY_INFO = [
+            { day: 'วันอาทิตย์', color: 'text-red-600', bg: 'bg-red-50', border: 'border-red-100', unlucky: '6', fix: '4, 5, 1', goodPairs: '14, 15, 41, 51, 45, 54', badPairs: '16, 61, 67, 76', special3: 'มังกร (789), หงส์ (289)' },
+            { day: 'วันจันทร์', color: 'text-yellow-600', bg: 'bg-yellow-50', border: 'border-yellow-100', unlucky: '1', fix: '2, 4, 6', goodPairs: '24, 42, 26, 62, 46, 64', badPairs: '11, 12, 21, 18, 81', special3: 'มังกร (789), หงส์ (289)' },
+            { day: 'วันอังคาร', color: 'text-pink-600', bg: 'bg-pink-50', border: 'border-pink-100', unlucky: '2', fix: '5, 8, 3', goodPairs: '35, 53, 36, 63, 39, 93', badPairs: '23, 32, 27, 72', special3: 'มังกร (789) *งดใช้หงส์ 289' },
+            { day: 'วันพุธ (กลางวัน)', color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-100', unlucky: '3', fix: '2, 6, 4', goodPairs: '24, 42, 45, 54, 46, 64', badPairs: '33, 37, 73, 38, 83', special3: 'มังกร (789), หงส์ (289)' },
+            { day: 'วันพุธ (กลางคืน)', color: 'text-gray-800', bg: 'bg-gray-100', border: 'border-gray-200', unlucky: '5', fix: '2, 7, 8', goodPairs: '28, 82, 78, 87, 89, 98', badPairs: '55, 58, 85, 57, 75', special3: 'มังกร (789), หงส์ (289)' },
+            { day: 'วันพฤหัสบดี', color: 'text-orange-600', bg: 'bg-orange-50', border: 'border-orange-100', unlucky: '7', fix: '1, 5, 9', goodPairs: '15, 51, 55, 59, 95, 19', badPairs: '77, 70, 07, 76, 67', special3: 'หงส์ (289) *งดใช้มังกร 789' },
+            { day: 'วันศุกร์', color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-100', unlucky: '8', fix: '3, 5, 6', goodPairs: '36, 63, 56, 65, 46, 64', badPairs: '88, 80, 08, 83, 38', special3: 'เลขเศรษฐี (456, 639) *งดมังกร/หงส์' },
+            { day: 'วันเสาร์', color: 'text-purple-600', bg: 'bg-purple-50', border: 'border-purple-100', unlucky: '4', fix: '8, 9, 7', goodPairs: '78, 87, 79, 97, 89, 98', badPairs: '44, 48, 84, 47, 74', special3: 'มังกร (789), หงส์ (289)' },
+        ];
+
+        function App() {
+            const [phoneNumber, setPhoneNumber] = useState('');
+            const [birthDay, setBirthDay] = useState('sunday');
+            const [gender, setGender] = useState('female');
+            const [job, setJob] = useState('general');
+            const [result, setResult] = useState(null);
+            const [error, setError] = useState('');
+
+            const analyzePhone = () => {
+                if (!phoneNumber || phoneNumber.length !== 10 || !/^\d+$/.test(phoneNumber)) {
+                    setError('กรุณากรอกเบอร์โทรศัพท์ให้ครบ 10 หลัก และเป็นตัวเลขเท่านั้น');
+                    return;
+                }
+                setError('');
+
+                let score = 50; 
+                const warnings = [];
+                const strengths = [];
+                
+                // 1. หาผลรวม
+                const sum = phoneNumber.split('').reduce((acc, curr) => acc + parseInt(curr), 0);
+                let sumQuality = 'moderate';
+                if (SUM_MEANINGS.excellent.includes(sum)) {
+                    sumQuality = 'excellent';
+                    score += 20;
+                } else if (SUM_MEANINGS.good.includes(sum)) {
+                    sumQuality = 'good';
+                    score += 10;
+                } else {
+                    score -= 10;
+                }
+
+                // 2. วิเคราะห์ 7 ตัวท้าย (คู่เลข 6 คู่)
+                const last7 = phoneNumber.substring(3);
+                const pairs = [];
+                for (let i = 0; i < last7.length - 1; i++) {
+                    pairs.push(last7.substring(i, i + 2));
+                }
+
+                const pairAnalyses = pairs.map(pair => {
+                    if (pair.includes('0')) {
+                        score -= 5;
+                        return { pair, type: 'bad', text: 'โรคภัย อุปสรรค ปัญหาซ่อนเร้น' };
+                    }
+                    
+                    const meaning = PAIR_MEANINGS[pair];
+                    if (meaning) {
+                        if (meaning.type === 'good') { score += 8; strengths.push(meaning.text); }
+                        if (meaning.type === 'bad') { score -= 8; }
+                        return { pair, ...meaning };
+                    }
+                    
+                    return { pair, type: 'neutral', text: 'เลขทั่วไป ไม่มีผลกระทบรุนแรง' };
+                });
+
+                // 3. วิเคราะห์กาลกิณีตามวันเกิด
+                const unlucky = UNLUCKY_NUMBERS[birthDay];
+                if (last7.includes(unlucky.num)) {
+                    score -= 20;
+                    warnings.push(`มีเลขกาลกิณีวันเกิด: ${unlucky.text}`);
+                }
+
+                // 4. วิเคราะห์ตามเพศ
+                const has25or52 = last7.includes('25') || last7.includes('52');
+                const has19or91 = last7.includes('19') || last7.includes('91');
+
+                if (gender === 'female') {
+                    if (has25or52) {
+                        score -= 15;
+                        warnings.push('ผู้หญิงใช้เลข 25/52 จะทำงานหนัก เหนื่อย เป็นนารีอุปถัมภ์ (ดูแลคนอื่น)');
+                    }
+                    if (has19or91) {
+                        warnings.push('ผู้หญิงใช้ 19/91 จะเก่ง กล้าหาญ แต่อาจข่มเพศตรงข้าม ทำให้ความรักมักมีปัญหาหรือโสด');
+                    }
+                } else if (gender === 'male') {
+                    if (has25or52) {
+                        strengths.push('ผู้ชายใช้ 25/52 จะมีผู้หญิงคอยอุปถัมภ์ช่วยเหลือเป็นอย่างดี');
+                    }
+                }
+
+                if (last7.includes('0')) {
+                    warnings.push('มีเลข 0 ใน 7 ตัวท้าย มักมีเรื่องวุ่นวาย ความลับ หรือปัญหาสุขภาพ');
+                }
+
+                // 5. วิเคราะห์ตามอาชีพ
+                if (job !== 'general') {
+                    const jobInfo = JOB_RECOMMENDATIONS[job];
+                    const matchedPairs = jobInfo.goodPairs.filter(p => last7.includes(p));
+                    if (matchedPairs.length > 0) {
+                        score += 10;
+                        strengths.push(`มีเลขส่งเสริมอาชีพ ${jobInfo.label} ได้แก่คู่เลข ${matchedPairs.join(', ')}`);
+                    } else {
+                        warnings.push(`เบอร์นี้ยังไม่มีกลุ่มเลขที่ส่งเสริมอาชีพ ${jobInfo.label} โดยตรง (${jobInfo.text})`);
+                    }
+                }
+
+                // 6. วิเคราะห์กลุ่มเลข 3 ตัวพิเศษ
+                let foundSpecial3 = false;
+                SPECIAL_3_DIGITS.forEach(special => {
+                    special.nums.forEach(num => {
+                        if (last7.includes(num) && !foundSpecial3) {
+                            // ป้องกันการนับซ้ำถ้ามีหลายชุดในกลุ่มเดียวกัน
+                            score += 15;
+                            strengths.unshift(`✨ มีกลุ่มเลข ${special.name} (${num}) : ${special.desc}`);
+                            foundSpecial3 = true; // สมมติว่านับแค่กลุ่มเดียวที่เจออันแรก
+                        }
+                    });
+                    foundSpecial3 = false; // reset per group
+                });
+
+                // กรอง Strengths ที่ซ้ำกัน
+                const uniqueStrengths = [...new Set(strengths)].slice(0, 6);
+
+                // คำนวณเกรด
+                let finalScore = Math.min(Math.max(score, 0), 100);
+                let grade = 'C';
+                let gradeColor = 'text-yellow-500';
+                if (finalScore >= 80) { grade = 'A'; gradeColor = 'text-green-500'; }
+                else if (finalScore >= 60) { grade = 'B'; gradeColor = 'text-blue-500'; }
+                else if (finalScore >= 40) { grade = 'C'; gradeColor = 'text-orange-500'; }
+                else { grade = 'D'; gradeColor = 'text-red-500'; }
+
+                setResult({
+                    sum,
+                    sumQuality,
+                    pairs: pairAnalyses,
+                    warnings,
+                    strengths: uniqueStrengths,
+                    score: finalScore,
+                    grade,
+                    gradeColor,
+                    formattedPhone: `${phoneNumber.substring(0,3)}-${phoneNumber.substring(3,6)}-${phoneNumber.substring(6)}`
+                });
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 p-4 md:p-8">
+                    <div className="max-w-4xl mx-auto space-y-6">
+                        
+                        {/* Header */}
+                        <div className="text-center space-y-2 mb-8">
+                            <h1 className="text-3xl md:text-4xl font-bold text-indigo-900 flex items-center justify-center gap-3">
+                                <StarIcon className="text-yellow-500" fill="currentColor" />
+                                วิเคราะห์เบอร์มงคล
+                                <StarIcon className="text-yellow-500" fill="currentColor" />
+                            </h1>
+                            <p className="text-gray-600">เช็คความหมายเบอร์โทรศัพท์ พร้อมวิเคราะห์ตามวันเกิดและเพศของคุณ</p>
+                        </div>
+
+                        {/* Input Form */}
+                        <div className="bg-white rounded-2xl shadow-xl p-6 md:p-8 border border-purple-100">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                
+                                {/* Phone Input */}
+                                <div className="space-y-2">
+                                    <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                                        <PhoneIcon size={18} className="text-indigo-500" />
+                                        เบอร์โทรศัพท์ 10 หลัก
+                                    </label>
+                                    <input
+                                        type="tel"
+                                        maxLength="10"
+                                        value={phoneNumber}
+                                        onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ''))}
+                                        placeholder="08X1234567"
+                                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 transition-all text-lg tracking-wider outline-none"
+                                    />
+                                </div>
+
+                                {/* Birthday Select */}
+                                <div className="space-y-2">
+                                    <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                                        <CalendarIcon size={18} className="text-pink-500" />
+                                        วันเกิด
+                                    </label>
+                                    <select
+                                        value={birthDay}
+                                        onChange={(e) => setBirthDay(e.target.value)}
+                                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-pink-400 focus:border-pink-400 transition-all bg-white outline-none"
+                                    >
+                                        <option value="sunday">วันอาทิตย์</option>
+                                        <option value="monday">วันจันทร์</option>
+                                        <option value="tuesday">วันอังคาร</option>
+                                        <option value="wednesday_day">วันพุธ (กลางวัน)</option>
+                                        <option value="wednesday_night">วันพุธ (กลางคืน)</option>
+                                        <option value="thursday">วันพฤหัสบดี</option>
+                                        <option value="friday">วันศุกร์</option>
+                                        <option value="saturday">วันเสาร์</option>
+                                    </select>
+                                </div>
+
+                                {/* Gender Select */}
+                                <div className="space-y-2">
+                                    <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                                        <UserIcon size={18} className="text-purple-500" />
+                                        เพศสภาพ
+                                    </label>
+                                    <select
+                                        value={gender}
+                                        onChange={(e) => setGender(e.target.value)}
+                                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all bg-white outline-none"
+                                    >
+                                        <option value="female">หญิง</option>
+                                        <option value="male">ชาย</option>
+                                        <option value="lgbtq">LGBTQ+</option>
+                                    </select>
+                                </div>
+
+                                {/* Job Select */}
+                                <div className="space-y-2">
+                                    <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                                        <BriefcaseIcon size={18} className="text-orange-500" />
+                                        สายอาชีพ
+                                    </label>
+                                    <select
+                                        value={job}
+                                        onChange={(e) => setJob(e.target.value)}
+                                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-orange-400 focus:border-orange-400 transition-all bg-white outline-none"
+                                    >
+                                        <option value="general">ทั่วไป / อื่นๆ</option>
+                                        <option value="sales">ค้าขาย / เซลล์ / ธุรกิจส่วนตัว</option>
+                                        <option value="admin">ข้าราชการ / ผู้บริหาร</option>
+                                        <option value="tech">ไอที / ออนไลน์ / ต่างประเทศ</option>
+                                        <option value="art">ศิลปิน / บันเทิง / ความงาม</option>
+                                        <option value="health">แพทย์ / พยาบาล / สุขภาพ</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            {error && (
+                                <div className="mt-4 p-3 bg-red-50 text-red-600 rounded-lg flex items-center gap-2 text-sm">
+                                    <AlertCircleIcon size={16} /> {error}
+                                </div>
+                            )}
+
+                            <button
+                                onClick={analyzePhone}
+                                className="mt-6 w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2"
+                            >
+                                <SearchIcon size={20} />
+                                วิเคราะห์เบอร์นี้
+                            </button>
+                        </div>
+
+                        {/* Results Section */}
+                        {result && (
+                            <div className="space-y-6">
+                                {/* Score Overview */}
+                                <div className="bg-white rounded-2xl shadow-lg p-6 flex flex-col md:flex-row items-center gap-8 border-t-4 border-indigo-500">
+                                    <div className="flex-shrink-0 text-center">
+                                        <div className="text-5xl font-black text-gray-800 tracking-tighter">
+                                            {result.score}<span className="text-2xl text-gray-400">/100</span>
+                                        </div>
+                                        <div className={`text-2xl font-bold mt-1 ${result.gradeColor}`}>
+                                            เกรด {result.grade}
+                                        </div>
+                                    </div>
+                                    <div className="flex-1 text-center md:text-left space-y-2">
+                                        <h2 className="text-2xl font-bold text-gray-800">{result.formattedPhone}</h2>
+                                        <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 text-sm">
+                                            <span className={`px-3 py-1 rounded-full font-medium ${
+                                                result.sumQuality === 'excellent' ? 'bg-green-100 text-green-700' :
+                                                result.sumQuality === 'good' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700'
+                                            }`}>
+                                                ผลรวม {result.sum} ({
+                                                    result.sumQuality === 'excellent' ? 'ดีมาก' :
+                                                    result.sumQuality === 'good' ? 'ดี' : 'ปานกลาง'
+                                                })
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Detailed Analysis Grid */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    
+                                    {/* Pairs Analysis */}
+                                    <div className="bg-white rounded-2xl shadow-lg p-6">
+                                        <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                                            <InfoIcon className="text-indigo-500" />
+                                            วิเคราะห์ 7 ตัวท้าย (คู่เลข)
+                                        </h3>
+                                        <div className="space-y-3">
+                                            {result.pairs.map((p, idx) => (
+                                                <div key={idx} className="flex items-start gap-3 p-2 rounded-lg hover:bg-gray-50">
+                                                    <span className={`font-mono font-bold text-lg px-2 py-1 rounded ${
+                                                        p.type === 'good' ? 'bg-green-100 text-green-700' :
+                                                        p.type === 'bad' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'
+                                                    }`}>
+                                                        {p.pair}
+                                                    </span>
+                                                    <p className="text-sm text-gray-600 mt-1">{p.text}</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-6">
+                                        {/* Strengths */}
+                                        {result.strengths.length > 0 && (
+                                            <div className="bg-green-50 rounded-2xl shadow-sm p-6 border border-green-100">
+                                                <h3 className="text-lg font-bold text-green-800 mb-3 flex items-center gap-2">
+                                                    <CheckCircle2Icon className="text-green-600" />
+                                                    จุดเด่นของเบอร์นี้
+                                                </h3>
+                                                <ul className="space-y-2">
+                                                    {result.strengths.map((str, idx) => (
+                                                        <li key={idx} className={`text-green-700 text-sm flex items-start gap-2 ${str.includes('✨') ? 'font-bold bg-white/60 p-2 rounded' : ''}`}>
+                                                            {!str.includes('✨') && <span className="text-green-500 mt-0.5">•</span>} {str}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        )}
+
+                                        {/* Warnings (Birthday & Gender) */}
+                                        {result.warnings.length > 0 ? (
+                                            <div className="bg-red-50 rounded-2xl shadow-sm p-6 border border-red-100">
+                                                <h3 className="text-lg font-bold text-red-800 mb-3 flex items-center gap-2">
+                                                    <ShieldAlertIcon className="text-red-600" />
+                                                    ข้อควรระวัง (กาลกิณี / เพศ)
+                                                </h3>
+                                                <ul className="space-y-3">
+                                                    {result.warnings.map((warn, idx) => (
+                                                        <li key={idx} className="text-red-700 text-sm flex items-start gap-2 bg-white/50 p-2 rounded">
+                                                            <AlertCircleIcon size={16} className="text-red-500 mt-0.5 flex-shrink-0" /> 
+                                                            {warn}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        ) : (
+                                            <div className="bg-blue-50 rounded-2xl shadow-sm p-6 border border-blue-100 flex items-center gap-3">
+                                                <CheckCircle2Icon className="text-blue-500" size={24} />
+                                                <p className="text-sm text-blue-800 font-medium">ไม่พบเลขกาลกิณีตามวันเกิด และไม่มีเลขที่ขัดแย้งกับเพศสภาพของคุณ ถือเป็นเรื่องที่ดีมาก!</p>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Reference Section: กลุ่มเลข 3 ตัวพิเศษ */}
+                        <div className="bg-white rounded-2xl shadow-lg p-6 md:p-8 border border-gray-100 mt-8">
+                            <div className="flex flex-col mb-6">
+                                <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+                                    <CrownIcon className="text-yellow-500" />
+                                    ตารางกลุ่มเลข 3 ตัวยอดฮิต (เลขหงส์ มังกร เศรษฐี และอื่นๆ)
+                                </h3>
+                                <p className="text-sm text-gray-500 mt-1">กลุ่มเลขมงคล 3 ตัวที่นิยมใช้เพื่อเน้นเสริมดวงเฉพาะด้าน (ควรจัดวางให้อยู่ในตำแหน่ง 7 ตัวท้าย)</p>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {SPECIAL_3_DIGITS.map((special, idx) => (
+                                    <div key={idx} className="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100 shadow-sm flex flex-col h-full hover:bg-indigo-50 transition-colors">
+                                        <div className="font-bold text-indigo-800 text-lg mb-3 border-b border-indigo-200/50 pb-2">
+                                            {special.name}
+                                        </div>
+                                        <div className="flex flex-wrap gap-1.5 mb-3">
+                                            {special.nums.map((num, nIdx) => (
+                                                <span key={nIdx} className="bg-white text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded text-sm font-mono font-bold shadow-sm">
+                                                    {num}
+                                                </span>
+                                            ))}
+                                        </div>
+                                        <p className="text-sm text-gray-700 leading-relaxed mt-auto">
+                                            {special.desc}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Reference Section: ตารางเลขกาลกิณีและเลขแก้เคล็ด */}
+                        <div className="bg-white rounded-2xl shadow-lg p-6 md:p-8 border border-gray-100 mt-8">
+                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                                <div>
+                                    <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+                                        <LightbulbIcon className="text-yellow-500" />
+                                        ตารางเลขกาลกิณี และ เลขที่แนะนำประจำวันเกิด
+                                    </h3>
+                                    <p className="text-sm text-gray-500 mt-1">ใช้เป็นแนวทางในการเลือกเบอร์หรือหาคู่เลขมาหักล้างพลังงานที่ไม่ดี</p>
+                                </div>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                {DAY_INFO.map((info, idx) => (
+                                    <div key={idx} className={`${info.bg} ${info.border} p-4 rounded-xl border shadow-sm flex flex-col h-full`}>
+                                        <div className={`font-bold ${info.color} mb-3 border-b border-black/5 pb-2`}>
+                                            {info.day}
+                                        </div>
+                                        <div className="text-sm text-gray-700 space-y-2 flex-grow">
+                                            <div className="flex justify-between items-center">
+                                                <span>กาลกิณี:</span>
+                                                <span className="font-bold text-red-500 bg-white px-2 py-0.5 rounded-md border border-red-100">
+                                                    {info.unlucky}
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between items-center">
+                                                <span>เลขหักล้าง:</span>
+                                                <span className="font-bold text-green-600 bg-white px-2 py-0.5 rounded-md border border-green-100">
+                                                    {info.fix}
+                                                </span>
+                                            </div>
+                                            
+                                            <div className="pt-3 border-t border-black/5 mt-3 space-y-2">
+                                                <div>
+                                                    <div className="text-indigo-600 font-medium text-xs mb-1 flex items-center gap-1">
+                                                        <CrownIcon size={12} /> ชุดเลข 3 ตัวที่แนะนำ
+                                                    </div>
+                                                    <div className="text-xs bg-white font-bold text-indigo-700 p-1.5 rounded border border-indigo-100 leading-relaxed">
+                                                        {info.special3}
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div className="text-green-600 font-medium text-xs mb-1 flex items-center gap-1">
+                                                        <CheckCircle2Icon size={12} /> คู่เลขควรมี
+                                                    </div>
+                                                    <div className="text-xs bg-white text-gray-600 p-1.5 rounded border border-green-100 leading-relaxed">
+                                                        {info.goodPairs}
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div className="text-red-500 font-medium text-xs mb-1 flex items-center gap-1">
+                                                        <AlertCircleIcon size={12} /> คู่เลขควรเลี่ยง
+                                                    </div>
+                                                    <div className="text-xs bg-white text-gray-600 p-1.5 rounded border border-red-100 leading-relaxed">
+                                                        {info.badPairs}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
